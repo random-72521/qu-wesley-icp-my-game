@@ -23,8 +23,11 @@ from utils import *
 
 from os import path
 
+from random import randint
+
 class Game:
     def __init__(self):
+
         pg.init()
         pg.mixer.init()
 
@@ -65,8 +68,8 @@ class Game:
                 print("high score is zero")
 
 
-    def new(self):
-        self.load_data("level1.txt") #load data from txt file map
+    def new(self, level):
+        self.load_data(level) #load data from txt file map
         self.all_sprites = pg.sprite.Group() #groups for different sprites
         self.all_walls = pg.sprite.Group()
         self.all_coins = pg.sprite.Group()
@@ -91,10 +94,57 @@ class Game:
                 elif tile == "m":
                     self.mud = FloorTile(self, col, row, BROWN)
                     self.mud.variant = "mud"
-
+                elif tile == "G":
+                    self.gate = Gate(self, col, row)
 
         #pg.mixer.music.load(path.join(self.sound_dir, "background_music.wav"))
         #pg.mixer.music.play(loops = -1)
+
+    def generate_map(self, mob_req, coins_req):
+        preset = self.map.data
+        curr_mobs = 0
+        curr_coins = 0
+
+        while curr_mobs != mob_req:
+            col = randint(2, 30)
+            row = randint(2, 22)
+
+            print(preset[row][col])
+
+            if preset[row][col] == ".":
+                curr_row = preset[row]
+                new_row = curr_row[:col] + "M" + curr_row[col + 1:]
+                preset[row] = new_row
+                curr_mobs += 1
+
+        while curr_coins != coins_req:
+            col = randint(2, 30)
+            row = randint(2, 22)
+
+            if preset[row][col] == ".":
+                curr_coins +=1
+
+        #draws the screen based on .txt file
+        for row, tiles in enumerate(self.map.data):
+            for col, tile in enumerate(tiles):
+                if tile == "1": 
+                    Wall(self, col, row) 
+                elif tile == "P":
+                    self.player = Player(self, col, row) #instantiate player here
+                elif tile == "M":
+                    self.mob = Mob(self, col, row)
+                elif tile == "C":
+                    self.coin = Coin(self, col, row)
+                elif tile == "I":
+                    self.ice = FloorTile(self, col, row, ICE_BLUE)
+                    self.ice.variant = "ice"
+                elif tile == "m":
+                    self.mud = FloorTile(self, col, row, BROWN)
+                    self.mud.variant = "mud"
+                elif tile == "G":
+                    self.gate = Gate(self, col, row)
+
+
 
     def run(self): #game loop
         while self.running:
@@ -140,7 +190,9 @@ class Game:
 if __name__ == "__main__":
     g = Game()
 
-g.new()
+
+g.new("room_template1.txt")
+g.generate_map(5, 8)
 
 while g.running:
     g.run()

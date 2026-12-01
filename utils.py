@@ -42,4 +42,32 @@ class Cooldown():
 
     def timer(self):
         self.current_time = floor(pg.time.get_ticks() / 1000)
+
+class Generate():
+    def __init__(self, preset, mob_req, coins_req):
+        self.preset = preset
+        self.mob_req = mob_req
+        self.coins_req = coins_req
+
+        self.curr_mobs = 0
+        self.curr_coins = 0
+
+    def spawn_mobs(self):
+        while self.curr_mobs != self.mob_req:
+            col = randint(2, 30)
+            row = randint(2, 22)
+
+        print(col, row)
+
+    def spawn_coins(self):
+        while self.curr_coins != self.mob_coins:
+            col = randint(2, 30)
+            row = randint(2, 22)
+
+            if self.preset[row, col] in ["1", "M", "P", "C"]:
+                continue
+
+
+        print(col, row)
+
         

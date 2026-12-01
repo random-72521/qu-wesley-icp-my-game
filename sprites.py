@@ -6,7 +6,14 @@ from os import path
 
 from random import randint
 
+import heapq #priority queue (element with highest priority is first)
+
 vec = pg.math.Vector2 #initializing vector
+
+global weapons
+weapons = {"hero_sword": {"type": "sword", "cooldown": 350, "damage": 50, "duration": 100},
+           "starter_sword": {"type": "sword", "cooldown": 350, "damage": 5, "duration": 100}
+           }
 
 def collide_hit_rect(one, two): #returns bool if one is colliding with two
     return one.hit_rect.colliderect(two.rect)
@@ -73,8 +80,10 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         #states for the player
         self.dashing = False
         self.moving = False
+        self.attacking = False
 
-        self.last = pg.time.get_ticks()
+        self.last_dash = pg.time.get_ticks()
+        self.last_attack = pg.time.get_ticks()
         
         self.last_update = 0
         self.current_frame = 0
@@ -113,22 +122,19 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         if keys[pg.K_LSHIFT]:
             self.dash()
 
-    def dash(self):
+    def dash(self): 
         now = pg.time.get_ticks()
-    
-        if now - self.last >= PLAYER_DASH_COOLDOWN:
-            if self.last_face == "right":
-                self.vel += (15, 0)
+        if now - self.last_dash >= PLAYER_DASH_COOLDOWN: #checking if last dash was at least [cooldown] seconds ago
+            if self.last_face == "right": #increases velocity in one direction
+                self.vel += (PLAYER_DASH_VEL, 0)
             elif self.last_face == "up":
-                self.vel += (0, -15)
+                self.vel += (0, -PLAYER_DASH_VEL)
             elif self.last_face == "left":
-                self.vel += (-15, 0)
+                self.vel += (-PLAYER_DASH_VEL, 0)
             elif self.last_face == "down":
-                self.vel += (0, 15)
+                self.vel += (0, PLAYER_DASH_VEL)
 
-        self.last = now
-
-
+        self.last_dash = now
 
     def shoot(self, direction):
         if direction == "up":
@@ -142,6 +148,11 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
 
     def load_images(self):
         self.idle_frames = [self.spritesheet.get_image(0, 0, TILESIZE, TILESIZE), self.spritesheet.get_image(32,0, TILESIZE,TILESIZE)]
+
+    def get_tile(self, target): #gets the tile a mob/player is on
+        tile_x = int(target.pos.x // TILESIZE) 
+        tile_y = int(target.pos.y // TILESIZE)
+        return (tile_x, tile_y)
 
     def animate(self):
         now = pg.time.get_ticks()
@@ -174,12 +185,22 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         self.acc = vec(0, 0)
         self.get_keys()
 
+        player_tile = self.get_tile(self)
+        if player_tile == (0, 11):
+            self.game.new("test_level.txt")
+
         self.acc += self.vel * self.cofric
         self.vel += self.acc
         self.pos += self.vel + 0.5 * self.acc #1d kinematic equation for accurately finding new position
 
         if self.last_face == "up":
             self.image = self.up_sprite.get_image(0, 0, TILESIZE, TILESIZE)
+        if self.last_face == "left":
+            self.image = self.left_sprite.get_image(0, 0, TILESIZE, TILESIZE)
+        if self.last_face == "down":
+            self.image = self.down_sprite.get_image(0, 0, TILESIZE, TILESIZE)
+        if self.last_face == "right":
+            self.image = self.right_sprite.get_image(0, 0, TILESIZE, TILESIZE)
 
 
         tile_hits = pg.sprite.spritecollide(self, self.game.all_tiles, False)
@@ -214,6 +235,12 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
             self.game.pickup_coin_sound.play()
             #for i in range(100):
             #    Particle(self.game, hits[0].rect.x, hits[0].rect.y)
+
+        if self.attacking:
+            now = pg.time.get_ticks()
+            if now - self.last_attack >= 100:
+                self.attacking = False
+
 
 
 class Mob(Sprite): #class for enemy mobs
@@ -254,7 +281,10 @@ class Mob(Sprite): #class for enemy mobs
         self.last_update = 0
         self.current_frame = 0
 
+        self.last_player_tile = (12, 31)
+
         self.hp = 100
+        self.path = []
 
         self.load_images()
 
@@ -289,14 +319,82 @@ class Mob(Sprite): #class for enemy mobs
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
 
-    def follow(self, obj):
-        direction = vec(obj.rect.centerx - self.rect.centerx, obj.rect.centery - self.rect.centery)
-        if direction.length() > 0:
-            direction = direction.normalize()
-        self.vel = direction * MOB_SPEED
+    def pathfind(self, tilemap, start, end):
+        queue = [] #queue of tiles (distance, (row, col))
+        heapq.heappush(queue, (0, start))
+        distances = {start: 0} #stores the distance of every tile from the starting point
+        previous = {} #stores the node explored before the current one
+
+        while queue:
+            distance, current_tile = heapq.heappop(queue) #takes the lowest distance tile
+
+            if current_tile == end:
+                break
+
+            x, y = current_tile
+            neighbors = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)] #all 4 tiles touching the current tile (maybe diagonals later)
+
+            for neighbor_x, neighbor_y in neighbors:
+                if (not 0 <= neighbor_x < len(tilemap[0])) or (not (0 <= neighbor_y < len(tilemap))): #checks if the tile is in the tilemap
+                    continue
+
+                tile = tilemap[neighbor_y][neighbor_x] #get tile character (ex. ., m, I)
+                
+                if tile == "1": #if the tile is a wall
+                    continue
+
+                new_distance = distance + TILE_COSTS[tile]
+                curr_distance = distances.get((neighbor_x, neighbor_y), 99999999999) #distance stored, if it exists
+
+                if new_distance < curr_distance: #if this new distance is less then the previous distance
+                    distances[(neighbor_x, neighbor_y)] = new_distance 
+                    previous[(neighbor_x, neighbor_y)] = current_tile
+
+                    heapq.heappush(queue, (new_distance, (neighbor_x, neighbor_y)))
+
+        if end not in distances: #if no path was found
+            self.path = []
+            return
+
+        self.path = []
+        curr_backtracking_tile = end
+            
+        while curr_backtracking_tile != start: #backtracking through previous to reconstruct path
+            self.path.append(curr_backtracking_tile)
+            curr_backtracking_tile = previous[curr_backtracking_tile] #moving backwards
+
+        self.path.reverse() 
+
+    def follow_path(self, path):
+        if path:
+            tile = path[0]
+            tile_row, tile_col = tile
+            tile_center_x = tile_row * TILESIZE + TILESIZE // 2 #getting the center of the tile in pixel coords
+            tile_center_y = tile_col * TILESIZE + TILESIZE // 2
+
+            dir = vec(tile_center_x - self.pos.x, tile_center_y - self.pos.y) #direction towards the 
+
+            if dir.length() > 2: #checking if the mob is close to the center of the tile to account for overshooting
+                self.vel = dir.normalize() * 250 #normalize then set speed
+            else:
+                self.pos = vec(tile_center_x, tile_center_y) #set position to exact center
+                self.vel = vec(0, 0) #stop mob
+                self.path.pop(0) #remove that tile from the path
+
+    def get_tile(self, target): #gets the tile a mob/player is on
+        tile_x = int(target.pos.x // TILESIZE) 
+        tile_y = int(target.pos.y // TILESIZE)
+        return (tile_x, tile_y)
 
     def update(self): #update mob position
-        self.follow(self.game.player)
+        player_tile = self.get_tile(self.game.player)
+        mob_tile = self.get_tile(self)
+
+        if player_tile != self.last_player_tile: #only run pathfinding when the player moves tiles, otherwise use same path
+            self.pathfind(self.game.map.data, mob_tile, player_tile)
+            self.last_player_tile = player_tile
+
+        self.follow_path(self.path)
 
         self.rect.center = self.pos
         self.pos += self.vel * self.game.dt
@@ -304,14 +402,15 @@ class Mob(Sprite): #class for enemy mobs
         hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True) 
         if hits:
             self.hp -= 1
-
         if self.hp <= 0:
             self.kill()
 
-        hits = pg.sprite.spritecollide(self, self.game.all_weapons, False) 
-        if hits:
-            self.hp -= 10
+        weapon_hits = pg.sprite.spritecollide(self, self.game.all_weapons, False) 
 
+        if weapon_hits:
+            for weapon in weapon_hits:
+                if weapon.player.attacking:
+                    self.hp -= 5
         if self.hp <= 0:
             self.kill()
 
@@ -415,7 +514,6 @@ class Particle(Sprite):
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
 
-
 class FloorTile(Sprite):
     def __init__(self, game, x, y, color):
         self.groups = game.all_sprites, game.all_tiles
@@ -434,6 +532,29 @@ class FloorTile(Sprite):
         self.variant = ""
 
         print("tile instance created")
+
+class Gate(Sprite): 
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites
+
+        Sprite.__init__(self, self.groups)
+
+        self.game = game
+
+        self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.image.fill(BLACK)
+
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+        print("wall instance created")
 
 class Projectile(Sprite):
     def __init__(self, game, x, y, w, h, sx, sy):
@@ -488,19 +609,25 @@ class Weapon(Sprite):
 
     def update(self):
         if self.player.last_face == "right":
-            self.rect.x = self.player.rect.x + 32
+            self.rect.x = self.player.rect.x + 24
             self.rect.y = self.player.rect.y
         elif self.player.last_face == "up":
             self.rect.x = self.player.rect.x
-            self.rect.y = self.player.rect.y - 32
+            self.rect.y = self.player.rect.y - 24
         elif self.player.last_face == "left":
-            self.rect.x = self.player.rect.x - 32
+            self.rect.x = self.player.rect.x - 24
             self.rect.y = self.player.rect.y
         elif self.player.last_face == "down":
             self.rect.x = self.player.rect.x
-            self.rect.y = self.player.rect.y + 32
+            self.rect.y = self.player.rect.y + 24
 
     def slash(self):
-        self.attacking = not self.attacking
+        now = pg.time.get_ticks()
+        if not (self.player.attacking) and now - self.player.last_attack >= 350:
+            self.player.attacking = True
+            self.player.last_attack = now
+            print("ATTACK")
+
+
 
 

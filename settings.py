@@ -19,10 +19,9 @@ BROWN = (94, 37, 0)
 #---------Player Settings---------
 PLAYER_HIT_RECT = pg.Rect(0, 0, TILESIZE - 5, TILESIZE - 5)
 PLAYER_FRIC = -0.1
-PLAYER_ACC = 0.3
+PLAYER_ACC = 0.2
 
-PLAYER_DASH_ACC = 0.5
-PLAYER_DASH_DURATION = 100
+PLAYER_DASH_VEL = 15
 PLAYER_DASH_COOLDOWN = 500
 
 #---------Mob Settings---------
@@ -32,3 +31,11 @@ MOB_HIT_RECT = pg.Rect(0, 0, TILESIZE - 5, TILESIZE - 5)
 
 #---------Game Settings---------
 FPS = 120
+TILE_COSTS = {".": 1,
+              "I": 1,
+              "P": 1,
+              "M": 1,
+              "C": 1,
+              "G": 1,
+              "m": 3,
+              }
