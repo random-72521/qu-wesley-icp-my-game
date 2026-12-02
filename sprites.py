@@ -121,6 +121,10 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
                 self.weapon.slash()
         if keys[pg.K_LSHIFT]:
             self.dash()
+        if keys[pg.K_e]:
+            player_tile = self.get_tile(self)
+            if self.game.map.data[player_tile[1]][player_tile[0]] == "S":
+                self.game.shop_open = True
 
     def dash(self): 
         now = pg.time.get_ticks()
@@ -332,7 +336,7 @@ class Mob(Sprite): #class for enemy mobs
                 break
 
             x, y = current_tile
-            neighbors = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)] #all 4 tiles touching the current tile (maybe diagonals later)
+            neighbors = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1), (x + 1, y + 1), (x + 1, y - 1), (x - 1, y + 1), (x - 1, y - 1)] #all 4 tiles touching the current tile + diagonals
 
             for neighbor_x, neighbor_y in neighbors:
                 if (not 0 <= neighbor_x < len(tilemap[0])) or (not (0 <= neighbor_y < len(tilemap))): #checks if the tile is in the tilemap
@@ -543,6 +547,29 @@ class Gate(Sprite):
 
         self.image = pg.Surface((TILESIZE, TILESIZE))
         self.image.fill(BLACK)
+
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+        print("wall instance created")
+
+class Shopkeeper(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites
+
+        Sprite.__init__(self, self.groups)
+
+        self.game = game
+
+        self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.image.fill(GOLD)
 
         self.rect = self.image.get_rect()
         self.rect.x = x

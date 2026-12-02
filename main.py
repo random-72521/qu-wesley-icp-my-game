@@ -41,6 +41,8 @@ class Game:
         self.score = 0 #current score on this run
         self.highscore = 0 #all time high score
 
+        self.shop_open = False
+
         print("game instance created")
 
     def load_data(self, map):
@@ -78,34 +80,18 @@ class Game:
         self.all_weapons = pg.sprite.Group()
 
         #draws the screen based on .txt file
-        for row, tiles in enumerate(self.map.data):
-            for col, tile in enumerate(tiles):
-                if tile == "1": 
-                    Wall(self, col, row) 
-                elif tile == "P":
-                    self.player = Player(self, col, row) #instantiate player here
-                elif tile == "M":
-                    self.mob = Mob(self, col, row)
-                elif tile == "C":
-                    self.coin = Coin(self, col, row)
-                elif tile == "I":
-                    self.ice = FloorTile(self, col, row, ICE_BLUE)
-                    self.ice.variant = "ice"
-                elif tile == "m":
-                    self.mud = FloorTile(self, col, row, BROWN)
-                    self.mud.variant = "mud"
-                elif tile == "G":
-                    self.gate = Gate(self, col, row)
 
         #pg.mixer.music.load(path.join(self.sound_dir, "background_music.wav"))
         #pg.mixer.music.play(loops = -1)
 
-    def generate_map(self, mob_req, coins_req):
+    def generate_map(self, mob_req, coins_req, rock_req, big_rock_req): #randomly places tiles in empty spaces
         preset = self.map.data
         curr_mobs = 0
         curr_coins = 0
+        curr_rocks = 0
+        curr_big_rocks = 0
 
-        while curr_mobs != mob_req:
+        while curr_mobs != mob_req: #randomly places mobs until mob_req is reached
             col = randint(2, 30)
             row = randint(2, 22)
 
@@ -122,9 +108,35 @@ class Game:
             row = randint(2, 22)
 
             if preset[row][col] == ".":
+                curr_row = preset[row]
+                new_row = curr_row[:col] + "C" + curr_row[col + 1:]
+                preset[row] = new_row
                 curr_coins +=1
 
-        #draws the screen based on .txt file
+        while curr_rocks != rock_req:
+            col = randint(2, 30)
+            row = randint(2, 22)
+
+            if preset[row][col] == ".":
+                curr_row = preset[row]
+                new_row = curr_row[:col] + "1" + curr_row[col + 1:]
+                preset[row] = new_row
+                curr_rocks += 1
+
+        while curr_big_rocks != big_rock_req:
+            col = randint(2, 30)
+            row = randint(2, 22)
+
+            if preset[row][col] == "." and preset[row + 1][col] == "." and preset[row][col + 1] == "." and preset[row + 1][col + 1] == ".":
+                curr_row = preset[row]
+                new_row = curr_row[:col] + "11" + curr_row[col + 2:]
+                new_second_row = curr_row[:col] + "11" + curr_row[col + 2:]
+                preset[row] = new_row
+                preset[row + 1] = new_second_row
+                curr_big_rocks += 1
+
+
+        #draws the screen based on the tilemap
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
                 if tile == "1": 
@@ -143,6 +155,8 @@ class Game:
                     self.mud.variant = "mud"
                 elif tile == "G":
                     self.gate = Gate(self, col, row)
+                elif tile == "S":
+                    self.shopkeeper = Shopkeeper(self, col, row)
 
 
 
@@ -192,7 +206,7 @@ if __name__ == "__main__":
 
 
 g.new("room_template1.txt")
-g.generate_map(5, 8)
+g.generate_map(5, 8, 10, 2)
 
 while g.running:
     g.run()
