@@ -27,7 +27,6 @@ from random import randint
 
 class Game:
     def __init__(self):
-
         pg.init()
         pg.mixer.init()
 
@@ -42,7 +41,6 @@ class Game:
         self.highscore = 0 #all time high score
 
         self.shop_open = False
-
         print("game instance created")
 
     def load_data(self, map):
@@ -111,7 +109,7 @@ class Game:
                 curr_row = preset[row]
                 new_row = curr_row[:col] + "C" + curr_row[col + 1:]
                 preset[row] = new_row
-                curr_coins +=1
+                curr_coins += 1
 
         while curr_rocks != rock_req:
             col = randint(2, 30)
@@ -158,7 +156,8 @@ class Game:
                 elif tile == "S":
                     self.shopkeeper = Shopkeeper(self, col, row)
 
-
+        self.shop = Shop(self, 7, 5)
+                
 
     def run(self): #game loop
         while self.running:
@@ -179,10 +178,25 @@ class Game:
                     self.playing = False
                 self.running = False
 
+            if event.type == pg.KEYDOWN:
+                if event.key == pg.K_RIGHT:
+                    if 2 > self.shop.curr_selected >= 0:
+                        self.shop.curr_selected += 1
+                elif event.key == pg.K_LEFT:
+                    if 0 < self.shop.curr_selected <= 2:
+                        self.shop.curr_selected -= 1
+                elif event.key == pg.K_e:
+                    player_tile = self.player.get_tile(self.player)
+                    if self.map.data[player_tile[1]][player_tile[0]] == "S":
+                        self.shop_open = not self.shop_open
+
     def update(self): #handles processing of changes based on input
         self.all_sprites.update()
 
-    def draw_text(self, text, size, color, x, y): #writes text anywhere on the screen
+    def draw_text(self, text, size, color, x, y, surface = ""): #writes text anywhere on the screen
+        if not surface:
+            surface = self.screen
+
         font_name = pg.font.match_font("arial")
         font = pg.font.Font(font_name, size) #instanantiate Font class
 
@@ -190,7 +204,7 @@ class Game:
         text_rect = text_surface.get_rect()
 
         text_rect.midtop = (x, y)
-        self.screen.blit(text_surface, text_rect)
+        surface.blit(text_surface, text_rect)
 
     def draw(self):
         self.screen.fill(GRAY)
@@ -206,7 +220,7 @@ if __name__ == "__main__":
 
 
 g.new("room_template1.txt")
-g.generate_map(5, 8, 10, 2)
+g.generate_map(3, 8, 10, 2)
 
 while g.running:
     g.run()

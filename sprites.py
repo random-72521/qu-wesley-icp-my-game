@@ -96,6 +96,11 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         self.last_face = "right"
 
         self.weapon = Weapon(self.game, "hero_sword", "sword", self)
+        self.upgrades = {
+            "More Health": 0,
+            "More Speed": 0
+
+        }
 
         print("player instance created")
 
@@ -103,7 +108,7 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         keys = pg.key.get_pressed()
         #keybinds, wasd
         if keys[pg.K_w]: 
-            self.acc.y = -PLAYER_ACC
+            self.acc.y = -PLAYER_ACC 
             self.last_face = "up"
         if keys[pg.K_a]:
             self.acc.x = -PLAYER_ACC
@@ -121,10 +126,6 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
                 self.weapon.slash()
         if keys[pg.K_LSHIFT]:
             self.dash()
-        if keys[pg.K_e]:
-            player_tile = self.get_tile(self)
-            if self.game.map.data[player_tile[1]][player_tile[0]] == "S":
-                self.game.shop_open = True
 
     def dash(self): 
         now = pg.time.get_ticks()
@@ -654,6 +655,100 @@ class Weapon(Sprite):
             self.player.attacking = True
             self.player.last_attack = now
             print("ATTACK")
+
+class Shop(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites
+        self.shop_open = False
+
+        Sprite.__init__(self, self.groups)
+
+        self.game = game
+
+        self.image = pg.Surface((620, 380))
+        self.image.fill(BLACK)
+
+        self.image.set_alpha(0)
+
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+        self.upgrades = {
+            "More Health": 3,
+            "More Speed": 3,
+            "Beat the game": 2147483647
+        }
+
+        self.options = []
+        self.option_images = []
+        self.curr_selected = 1
+
+        for i in range(3): #draw 3 upgrade boxes
+            option_x = 28 * (i + 1) + i * 180
+            option_y = 70
+            option_image = pg.Surface((150, 220))
+            option_image.fill(WHITE)
+
+            option_rect = option_image.get_rect()
+
+            option_rect.x = option_x
+            option_rect.y = option_y
+
+            #self.game.draw_text(f"{i}. {list(self.upgrades.keys())[i]}: {self.upgrades[list(self.upgrades.keys())[i]]} coins", 16, BLACK, 75, 10, option_image)
+            font = pg.font.Font(None, 20)
+            text = font.render("TEST", True, BLACK)
+            option_image.blit(text, (10, 10))
+
+            self.image.blit(option_image, option_rect) #draw onto rect
+            self.options.append(option_rect) #appending to list so we can edit boxes later
+            self.option_images.append(option_image)
+
+    def apply_upgrade(self):
+        upgrade = list(self.upgrades.keys())[self.curr_selected]
+        cost = self.upgrades[upgrade]
+        print(self.game.score, cost)
+        if self.game.score < cost:
+            pass
+        else:
+            self.game.player.upgrades[upgrade] += 1
+            print(self.game.player.upgrades)
+            self.game.score -= cost
+        
+
+    def update(self):
+        if self.game.shop_open:
+            for i in range(3):
+                option_rect = self.options[i]
+                option_image = self.option_images[i]
+                option_x, option_y = option_rect.x, option_rect.y
+
+                option_image.fill(WHITE)
+
+                if i == self.curr_selected:
+                    pg.draw.rect(option_image, GOLD, option_image.get_rect(), 2)
+
+                self.game.draw_text(f"{i + 1}. {list(self.upgrades.keys())[i]}", 16, BLACK, 75, 10, option_image)
+                self.game.draw_text(f"{self.upgrades[list(self.upgrades.keys())[i]]} coins", 16, BLACK, 75, 30, option_image)
+
+                self.image.blit(option_image, option_rect)
+
+            keys = pg.key.get_pressed()
+
+            if keys[pg.K_RETURN]: 
+                self.apply_upgrade()
+
+        if self.game.shop_open:
+            self.image.set_alpha(210)
+        else:
+            self.image.set_alpha(0)
+
 
 
 
