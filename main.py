@@ -22,8 +22,10 @@ from sprites import *
 from utils import *
 
 from os import path
+import json
 
 from random import randint
+
 
 class Game:
     def __init__(self):
@@ -39,6 +41,8 @@ class Game:
 
         self.score = 0 #current score on this run
         self.highscore = 0 #all time high score
+
+        self.curr_room = "room1"
 
         self.shop_open = False
         print("game instance created")
@@ -71,6 +75,7 @@ class Game:
     def new(self, level):
         self.load_data(level) #load data from txt file map
         self.all_sprites = pg.sprite.Group() #groups for different sprites
+        self.all_mobs = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
         self.all_coins = pg.sprite.Group()
         self.all_tiles = pg.sprite.Group()
@@ -127,20 +132,22 @@ class Game:
 
             if preset[row][col] == "." and preset[row + 1][col] == "." and preset[row][col + 1] == "." and preset[row + 1][col + 1] == ".":
                 curr_row = preset[row]
+                second_row = preset[row + 1]
                 new_row = curr_row[:col] + "11" + curr_row[col + 2:]
-                new_second_row = curr_row[:col] + "11" + curr_row[col + 2:]
+                new_second_row = second_row[:col] + "11" + second_row[col + 2:]
                 preset[row] = new_row
                 preset[row + 1] = new_second_row
                 curr_big_rocks += 1
 
 
         #draws the screen based on the tilemap
+        player_coords = (),
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
                 if tile == "1": 
                     Wall(self, col, row) 
                 elif tile == "P":
-                    self.player = Player(self, col, row) #instantiate player here
+                    player_coords = (col, row)
                 elif tile == "M":
                     self.mob = Mob(self, col, row)
                 elif tile == "C":
@@ -156,7 +163,9 @@ class Game:
                 elif tile == "S":
                     self.shopkeeper = Shopkeeper(self, col, row)
 
+        self.player = Player(self, player_coords[0], player_coords[1])
         self.shop = Shop(self, 7, 5)
+        self.damage_overlay = DamageOverlay(self)
                 
 
     def run(self): #game loop
@@ -210,19 +219,68 @@ class Game:
         self.screen.fill(GRAY)
         self.all_sprites.draw(self.screen)
         self.draw_text(f"FPS: {str(floor(1/self.dt))}", 24, WHITE, WIDTH / 2, HEIGHT / 2)
-        self.draw_text(f"Coins: {self.player.coins}", 24, WHITE, WIDTH / 2, HEIGHT / 9)
+        self.draw_text(f"Coins: {self.score}", 24, WHITE, WIDTH / 2, HEIGHT / 9)
         self.draw_text(f"High Score: {self.highscore}", 24, WHITE, WIDTH / 2, HEIGHT / 12)
         pg.display.flip()
+
+    def show_start_screen(self):
+        self.screen.fill(BLACK)
+        self.draw_text("WASD to move", 48, WHITE, WIDTH/2, HEIGHT/7)
+        self.draw_text("J to attack", 48, WHITE, WIDTH/2, HEIGHT/5)
+        self.draw_text("LSHIFT to dash", 48, WHITE, WIDTH/2, HEIGHT/4)
+        self.draw_text("E on yellow tiles to close/open shop", 48, WHITE, WIDTH/2, HEIGHT/3)
+        pg.display.flip()
+        self.wait_for_key()
+
+    def show_death_screen(self):
+        self.screen.fill(BLACK)
+
+        self.draw_text("GAME OVER", 100, RED, WIDTH / 2, HEIGHT / 2)
+        self.draw_text("Have DETERMINAITNOINI", 75, WHITE, WIDTH / 2, HEIGHT * 3 / 4)
+
+        pg.display.flip()
+        self.wait_for_key()
+
+        self.restart_at_save()
+
+    def wait_for_key(self):
+        pg.event.wait()
+        waiting = True
+
+        while waiting:
+            self.clock.tick(FPS)
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    waiting = False
+                    self.quit()
+
+                if event.type == pg.KEYUP:
+                    waiting = False
+
+    def restart_at_save(self):
+        i = list(ROOM_PROGRESSION.keys()).index(self.curr_room)
+        while True:
+            if ROOM_PROGRESSION[i][0] == "s":
+                self.curr_room = ROOM_PROGRESSION[i]
+                break
+            elif i == 0:
+                self.curr_room = "room1"
+                break
+            i -= 1
+    
+    def quit(self):
+        pg.quit()
 
 
 if __name__ == "__main__":
     g = Game()
 
+g.show_start_screen()
 
-g.new("room_template1.txt")
-g.generate_map(3, 8, 10, 2)
+while True:
+    g.new(ROOM_PROGRESSION[g.curr_room][0])
+    gen_settings = ROOM_PROGRESSION[g.curr_room][1]
+    g.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
 
-while g.running:
     g.run()
-
-pg.quit()
+    g.show_death_screen()

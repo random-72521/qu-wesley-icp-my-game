@@ -15,6 +15,7 @@ weapons = {"hero_sword": {"type": "sword", "cooldown": 350, "damage": 50, "durat
            "starter_sword": {"type": "sword", "cooldown": 350, "damage": 5, "duration": 100}
            }
 
+
 def collide_hit_rect(one, two): #returns bool if one is colliding with two
     return one.hit_rect.colliderect(two.rect)
 
@@ -84,6 +85,7 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
 
         self.last_dash = pg.time.get_ticks()
         self.last_attack = pg.time.get_ticks()
+        self.last_hit = pg.time.get_ticks()
         
         self.last_update = 0
         self.current_frame = 0
@@ -93,13 +95,15 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
 
         self.load_images()
 
-        self.last_face = "right"
+        self.last_face = "left"
 
-        self.weapon = Weapon(self.game, "hero_sword", "sword", self)
+        self.hearts = 5
+
+        self.weapon = Weapon(self.game, self, "hero_sword", weapons["hero_sword"])
         self.upgrades = {
             "More Health": 0,
-            "More Speed": 0
-
+            "More Speed": 0,
+            "More Damage": 0
         }
 
         print("player instance created")
@@ -192,7 +196,17 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
 
         player_tile = self.get_tile(self)
         if player_tile == (0, 11):
-            self.game.new("test_level.txt")
+            curr_room = self.game.curr_room
+            curr_index = list(ROOM_PROGRESSION.keys()).index(curr_room)
+            next_room = list(ROOM_PROGRESSION.keys())[curr_index + 1]
+
+            self.game.new(ROOM_PROGRESSION[next_room][0])
+            gen_settings = ROOM_PROGRESSION[next_room][1]
+            if not gen_settings:
+                self.game.generate_map(0, 0, 0, 0)
+            else:
+                self.game.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
+            self.game.curr_room = next_room
 
         self.acc += self.vel * self.cofric
         self.vel += self.acc
@@ -218,6 +232,18 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
                 self.cofric = -0.1 
         else:
             self.cofric = -0.1
+
+        mob_hits = pg.sprite.spritecollide(self, self.game.all_mobs, False)
+        now = pg.time.get_ticks()
+        if mob_hits and now - self.last_hit >= 500:
+            self.game.damage_overlay.player_damaged = True
+            self.hearts -= 1
+            print(self.hearts)
+            if self.hearts <= 0:
+                self.game.show_death_screen()
+            self.last_hit = now
+        elif now - self.last_hit >= 50:
+            self.game.damage_overlay.player_damaged = False
         
 
         self.rect.center = self.pos
@@ -247,10 +273,9 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
                 self.attacking = False
 
 
-
 class Mob(Sprite): #class for enemy mobs
     def __init__(self, game, x, y):
-        self.groups = game.all_sprites
+        self.groups = game.all_sprites, game.all_mobs
 
         Sprite.__init__(self, self.groups)
 
@@ -282,9 +307,12 @@ class Mob(Sprite): #class for enemy mobs
         #states for the mob
         self.jumping = False
         self.moving = False
+        self.attacking = False
+
         
         self.last_update = 0
         self.current_frame = 0
+        self.last_attack = pg.time.get_ticks()
 
         self.last_player_tile = (12, 31)
 
@@ -391,6 +419,13 @@ class Mob(Sprite): #class for enemy mobs
         tile_y = int(target.pos.y // TILESIZE)
         return (tile_x, tile_y)
 
+    def attack(self):
+        now = pg.time.get_ticks()
+        if not self.attacking and now - self.last_attack >= 350:
+            self.attacking = True
+            self.last_attack = now
+
+
     def update(self): #update mob position
         player_tile = self.get_tile(self.game.player)
         mob_tile = self.get_tile(self)
@@ -415,7 +450,7 @@ class Mob(Sprite): #class for enemy mobs
         if weapon_hits:
             for weapon in weapon_hits:
                 if weapon.player.attacking:
-                    self.hp -= 5
+                    self.hp -= self.game.player.weapon.damage
         if self.hp <= 0:
             self.kill()
 
@@ -426,6 +461,11 @@ class Mob(Sprite): #class for enemy mobs
         collide_with_walls(self, self.game.all_walls, "y")
 
         self.rect.center = self.hit_rect.center
+
+        if self.attacking:
+            now = pg.time.get_ticks()
+            if now - self.last_attack >= 100:
+                self.attacking = False
 
         self.animate()
 
@@ -522,6 +562,7 @@ class Particle(Sprite):
 class FloorTile(Sprite):
     def __init__(self, game, x, y, color):
         self.groups = game.all_sprites, game.all_tiles
+
         Sprite.__init__(self, self.groups)
 
         self.game = game
@@ -530,9 +571,12 @@ class FloorTile(Sprite):
         self.image.fill(color)
 
         self.rect = self.image.get_rect()
-        self.vel = vec(0,0) 
-        self.pos = vec(x,y) * TILESIZE
-        self.rect.center = self.pos
+
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+
+        self.rect.x = self.x
+        self.rect.y = self.y
 
         self.variant = ""
 
@@ -550,16 +594,12 @@ class Gate(Sprite):
         self.image.fill(BLACK)
 
         self.rect = self.image.get_rect()
-        self.rect.x = x
-        self.rect.y = y
 
         self.x = x * TILESIZE
         self.y = y * TILESIZE
 
         self.rect.x = self.x
         self.rect.y = self.y
-
-        print("wall instance created")
 
 class Shopkeeper(Sprite):
     def __init__(self, game, x, y):
@@ -615,17 +655,20 @@ class Projectile(Sprite):
             self.kill()
 
 class Weapon(Sprite):
-    def __init__(self, game, sprite, type, player):
+    def __init__(self, game, player, sprite, att_dict):
         self.groups = game.all_sprites, game.all_weapons
         Sprite.__init__(self, self.groups)
 
         self.game = game
+        self.weapon_image = SpriteSheet(path.join(self.game.image_dir, f"{sprite}.png"))
 
-        self.weapon_image = SpriteSheet(path.join(self.game.image_dir, f"{sprite}.png")) 
+        self.original_image = self.weapon_image.get_image(0, 0, TILESIZE, TILESIZE)
+        self.original_image.set_colorkey(BLACK)
+ 
         self.image = self.weapon_image.get_image(0, 0, TILESIZE, TILESIZE)
         self.image.set_colorkey(BLACK)
 
-        self.type = type
+        self.type = att_dict["type"]
 
         self.player = player
 
@@ -634,6 +677,32 @@ class Weapon(Sprite):
         self.rect.y = self.player.rect.y
 
         self.attacking = False
+        self.cooldown = att_dict["cooldown"]
+
+        self.damage = att_dict["damage"]
+        
+        self.last_update = 0
+        self.current_frame = 0
+        self.idle_frames = [self.weapon_image.get_image(0, 0, TILESIZE, TILESIZE), self.weapon_image.get_image(32,0, TILESIZE,TILESIZE)]
+
+        self.weapon_face = ""
+
+        for el in self.idle_frames:
+            el.set_colorkey(BLACK)
+
+    def animate(self):
+        now = pg.time.get_ticks()
+        if now - self.last_update > 350: #determines when to display next frame, 350ms between each
+            self.last_update = now 
+            self.current_frame = (self.current_frame + 1) % len(self.idle_frames) 
+            #^ creates animation loop
+            bottom = self.rect.bottom
+            left = self.rect.left
+            self.image = self.idle_frames[self.current_frame]
+
+            self.rect = self.image.get_rect()
+            self.rect.bottom = bottom
+            self.rect.left = left
 
     def update(self):
         if self.player.last_face == "right":
@@ -650,11 +719,12 @@ class Weapon(Sprite):
             self.rect.y = self.player.rect.y + 24
 
     def slash(self):
+        self.animate()
         now = pg.time.get_ticks()
         if not (self.player.attacking) and now - self.player.last_attack >= 350:
             self.player.attacking = True
             self.player.last_attack = now
-            print("ATTACK")
+
 
 class Shop(Sprite):
     def __init__(self, game, x, y):
@@ -714,12 +784,12 @@ class Shop(Sprite):
         upgrade = list(self.upgrades.keys())[self.curr_selected]
         cost = self.upgrades[upgrade]
         print(self.game.score, cost)
-        if self.game.score < cost:
+        if self.game.player.coins < cost:
             pass
         else:
             self.game.player.upgrades[upgrade] += 1
             print(self.game.player.upgrades)
-            self.game.score -= cost
+            self.game.player.coins -= cost
         
 
     def update(self):
@@ -740,16 +810,59 @@ class Shop(Sprite):
                 self.image.blit(option_image, option_rect)
 
             keys = pg.key.get_pressed()
-
             if keys[pg.K_RETURN]: 
                 self.apply_upgrade()
+                self.game.shop_open = False
 
         if self.game.shop_open:
             self.image.set_alpha(210)
         else:
             self.image.set_alpha(0)
 
+class DamageOverlay(Sprite):
+    def __init__(self, game):
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
 
+        self.image = pg.Surface((1024, 768))
+        self.image.fill(RED)
+        self.image.set_alpha(0)
 
+        self.rect = self.image.get_rect()
 
+        self.x = 0
+        self.y = 0
 
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+        self.player_damaged = False
+
+    def update(self):
+        if self.player_damaged:
+            self.image.set_alpha(120)
+        else:
+            self.image.set_alpha(0)
+
+class StartScreen(Sprite):
+    def __init__(self, game):
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+
+        self.image = pg.Surface((1024, 768))
+        self.image.fill(RED)
+        self.image.set_alpha(0)
+
+        self.rect = self.image.get_rect()
+
+        self.x = 0
+        self.y = 0
+
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+        self.player_damaged = False
+
+    def update(self):
+        if self.started:
+            self.image.set_alpha
