@@ -39,9 +39,17 @@ class Game:
 
         self.clock = pg.time.Clock() #initializing clock
 
-        self.score = 0 #current score on this run
+        self.coins = 0 #current score on this run
         self.highscore = 0 #all time high score
 
+        self.player_upgrades = {"More Speed": 0,
+                                "More Hearts": 0,
+                                "More Damage": 0}
+        
+        self.upgrades = {"More Speed": 4,
+                        "More Hearts": 7,
+                        "More Damage": 10}
+        self.last_player_hearts = 5
         self.curr_room = "room1"
 
         self.shop_open = False
@@ -54,6 +62,7 @@ class Game:
         self.map = Map(path.join(self.game_dir, map))
         self.game_save_file = path.join(self.game_dir,"highscore.txt")
         self.pickup_coin_sound = pg.mixer.Sound(path.join(self.sound_dir, "coin_pickup.wav"))
+        self.sword_attack_sound = pg.mixer.Sound(path.join(self.sound_dir, "sword_attack.wav"))
 
         try: #creating highscore.txt if it does not exist
             with open(self.game_save_file, 'x', encoding="utf-8") as file:
@@ -81,6 +90,7 @@ class Game:
         self.all_tiles = pg.sprite.Group()
         self.all_projectiles = pg.sprite.Group()
         self.all_weapons = pg.sprite.Group()
+        self.all_hearts = pg.sprite.Group()
 
         #draws the screen based on .txt file
 
@@ -139,7 +149,6 @@ class Game:
                 preset[row + 1] = new_second_row
                 curr_big_rocks += 1
 
-
         #draws the screen based on the tilemap
         player_coords = (),
         for row, tiles in enumerate(self.map.data):
@@ -166,6 +175,8 @@ class Game:
         self.player = Player(self, player_coords[0], player_coords[1])
         self.shop = Shop(self, 7, 5)
         self.damage_overlay = DamageOverlay(self)
+
+        g.draw_player_hearts()
                 
 
     def run(self): #game loop
@@ -179,8 +190,8 @@ class Game:
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 with open(path.join(self.game_dir, self.game_save_file), 'w') as f:
-                    if self.score > self.highscore:
-                        f.write(str(self.score))
+                    if self.coins > self.highscore:
+                        f.write(str(self.coins))
                     else:
                         f.write(str(self.highscore))
                 if self.playing:
@@ -215,20 +226,35 @@ class Game:
         text_rect.midtop = (x, y)
         surface.blit(text_surface, text_rect)
 
+    def draw_player_hearts(self):
+        for el in self.all_hearts:
+            el.kill()
+
+        for i in range(self.player.hearts):
+            self.heart = PlayerHeart(self, (i + 1) + i, 1)
+
+        self.last_player_hearts = self.player.hearts
+
     def draw(self):
         self.screen.fill(GRAY)
         self.all_sprites.draw(self.screen)
+        if self.last_player_hearts != self.player.hearts:
+            self.draw_player_hearts()
+
         self.draw_text(f"FPS: {str(floor(1/self.dt))}", 24, WHITE, WIDTH / 2, HEIGHT / 2)
-        self.draw_text(f"Coins: {self.score}", 24, WHITE, WIDTH / 2, HEIGHT / 9)
+        self.draw_text(f"Coins: {self.coins}", 24, WHITE, WIDTH / 2, HEIGHT / 9)
         self.draw_text(f"High Score: {self.highscore}", 24, WHITE, WIDTH / 2, HEIGHT / 12)
+        self.draw_text(f"{self.curr_room}, {str(list(ROOM_PROGRESSION.keys()).index(self.curr_room) + 1)}/10", 24, WHITE, WIDTH - 100, HEIGHT / 12)
         pg.display.flip()
 
-    def show_start_screen(self):
+    #taken from mr cozort's repo
+    def show_start_screen(self): 
         self.screen.fill(BLACK)
         self.draw_text("WASD to move", 48, WHITE, WIDTH/2, HEIGHT/7)
         self.draw_text("J to attack", 48, WHITE, WIDTH/2, HEIGHT/5)
         self.draw_text("LSHIFT to dash", 48, WHITE, WIDTH/2, HEIGHT/4)
         self.draw_text("E on yellow tiles to close/open shop", 48, WHITE, WIDTH/2, HEIGHT/3)
+
         pg.display.flip()
         self.wait_for_key()
 
@@ -236,7 +262,7 @@ class Game:
         self.screen.fill(BLACK)
 
         self.draw_text("GAME OVER", 100, RED, WIDTH / 2, HEIGHT / 2)
-        self.draw_text("Have DETERMINAITNOINI", 75, WHITE, WIDTH / 2, HEIGHT * 3 / 4)
+        self.draw_text("Press any key to restart", 75, WHITE, WIDTH / 2, HEIGHT * 3 / 4)
 
         pg.display.flip()
         self.wait_for_key()
@@ -257,17 +283,42 @@ class Game:
                 if event.type == pg.KEYUP:
                     waiting = False
 
-    def restart_at_save(self):
-        i = list(ROOM_PROGRESSION.keys()).index(self.curr_room)
+    def restart_at_save(self): #move back until find a save room
+        room_list = list(ROOM_PROGRESSION.keys())
+        print(room_list)
+        i = room_list.index(self.curr_room)
         while True:
-            if ROOM_PROGRESSION[i][0] == "s":
-                self.curr_room = ROOM_PROGRESSION[i]
+            print(i)
+            if room_list[i][0] == "s":
+                self.curr_room = room_list[i - 1] #next_room loads the room 
+                self.next_room()
                 break
             elif i == 0:
                 self.curr_room = "room1"
+                self.load_room("room1")
+                print("i hate niiii")
                 break
             i -= 1
-    
+
+        self.next_room()
+
+    def load_room(self, room):
+        self.new(ROOM_PROGRESSION[room][0])
+        gen_settings = ROOM_PROGRESSION[room][1]
+        if not gen_settings:
+            self.generate_map(0, 0, 0, 0)
+        else:
+            self.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
+        self.curr_room = room
+
+
+    def next_room(self):
+        curr_room = self.curr_room
+        curr_index = list(ROOM_PROGRESSION.keys()).index(curr_room)
+        next_room = list(ROOM_PROGRESSION.keys())[curr_index + 1]
+
+        self.load_room(next_room)
+
     def quit(self):
         pg.quit()
 

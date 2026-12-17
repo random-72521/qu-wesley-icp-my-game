@@ -12,7 +12,7 @@ vec = pg.math.Vector2 #initializing vector
 
 global weapons
 weapons = {"hero_sword": {"type": "sword", "cooldown": 350, "damage": 50, "duration": 100},
-           "starter_sword": {"type": "sword", "cooldown": 350, "damage": 5, "duration": 100}
+           "starter_sword": {"type": "sword", "cooldown": 350, "damage": 10, "duration": 100}
            }
 
 
@@ -91,20 +91,14 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         self.current_frame = 0
 
         self.cofric = PLAYER_FRIC #coefficient of friction for the player, default is decided by PLAYER_FRIC in settings
-        self.coins = 0
 
         self.load_images()
 
         self.last_face = "left"
 
-        self.hearts = 5
+        self.hearts = 5 + self.game.player_upgrades["More Hearts"] * 2
 
-        self.weapon = Weapon(self.game, self, "hero_sword", weapons["hero_sword"])
-        self.upgrades = {
-            "More Health": 0,
-            "More Speed": 0,
-            "More Damage": 0
-        }
+        self.weapon = Weapon(self.game, self, "starter_sword", weapons["starter_sword"])
 
         print("player instance created")
 
@@ -112,16 +106,16 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         keys = pg.key.get_pressed()
         #keybinds, wasd
         if keys[pg.K_w]: 
-            self.acc.y = -PLAYER_ACC 
+            self.acc.y = -(PLAYER_ACC + 0.03 * self.game.player_upgrades["More Speed"])
             self.last_face = "up"
         if keys[pg.K_a]:
-            self.acc.x = -PLAYER_ACC
+            self.acc.x = -(PLAYER_ACC + 0.03 * self.game.player_upgrades["More Speed"])
             self.last_face = "left"
         if keys[pg.K_s]:
-            self.acc.y = PLAYER_ACC
+            self.acc.y = (PLAYER_ACC + 0.03 * self.game.player_upgrades["More Speed"])
             self.last_face = "down"
         if keys[pg.K_d]:
-            self.acc.x = PLAYER_ACC
+            self.acc.x = (PLAYER_ACC + 0.03 * self.game.player_upgrades["More Speed"])
             self.last_face = "right"
         if keys[pg.K_j]:
             if self.weapon.type == "pewpew":
@@ -163,6 +157,7 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         tile_y = int(target.pos.y // TILESIZE)
         return (tile_x, tile_y)
 
+
     def animate(self):
         now = pg.time.get_ticks()
         if not self.dashing and not self.moving:
@@ -196,17 +191,7 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
 
         player_tile = self.get_tile(self)
         if player_tile == (0, 11):
-            curr_room = self.game.curr_room
-            curr_index = list(ROOM_PROGRESSION.keys()).index(curr_room)
-            next_room = list(ROOM_PROGRESSION.keys())[curr_index + 1]
-
-            self.game.new(ROOM_PROGRESSION[next_room][0])
-            gen_settings = ROOM_PROGRESSION[next_room][1]
-            if not gen_settings:
-                self.game.generate_map(0, 0, 0, 0)
-            else:
-                self.game.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
-            self.game.curr_room = next_room
+            self.game.next_room()
 
         self.acc += self.vel * self.cofric
         self.vel += self.acc
@@ -238,7 +223,6 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         if mob_hits and now - self.last_hit >= 500:
             self.game.damage_overlay.player_damaged = True
             self.hearts -= 1
-            print(self.hearts)
             if self.hearts <= 0:
                 self.game.show_death_screen()
             self.last_hit = now
@@ -260,9 +244,8 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         hits = pg.sprite.spritecollide(self, self.game.all_coins, True) 
 
         if hits:
-            self.coins += 1
-            self.game.score += 1
-            print(f"{self.coins} coins")
+            self.game.coins += 1
+            print(f"{self.game.coins} coins")
             self.game.pickup_coin_sound.play()
             #for i in range(100):
             #    Particle(self.game, hits[0].rect.x, hits[0].rect.y)
@@ -365,7 +348,8 @@ class Mob(Sprite): #class for enemy mobs
                 break
 
             x, y = current_tile
-            neighbors = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1), (x + 1, y + 1), (x + 1, y - 1), (x - 1, y + 1), (x - 1, y - 1)] #all 4 tiles touching the current tile + diagonals
+            neighbors = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)] #all 4 tiles touching the current tile + NO diagonals
+            #diagonals: (x + 1, y + 1), (x + 1, y - 1), (x - 1, y + 1), (x - 1, y - 1)
 
             for neighbor_x, neighbor_y in neighbors:
                 if (not 0 <= neighbor_x < len(tilemap[0])) or (not (0 <= neighbor_y < len(tilemap))): #checks if the tile is in the tilemap
@@ -450,7 +434,7 @@ class Mob(Sprite): #class for enemy mobs
         if weapon_hits:
             for weapon in weapon_hits:
                 if weapon.player.attacking:
-                    self.hp -= self.game.player.weapon.damage
+                    self.hp -= self.game.player.weapon.damage + 10 * self.game.player_upgrades["More Damage"]
         if self.hp <= 0:
             self.kill()
 
@@ -622,7 +606,7 @@ class Shopkeeper(Sprite):
         self.rect.x = self.x
         self.rect.y = self.y
 
-        print("wall instance created")
+        print("shopkeeper instance created")
 
 class Projectile(Sprite):
     def __init__(self, game, x, y, w, h, sx, sy):
@@ -683,11 +667,11 @@ class Weapon(Sprite):
         
         self.last_update = 0
         self.current_frame = 0
-        self.idle_frames = [self.weapon_image.get_image(0, 0, TILESIZE, TILESIZE), self.weapon_image.get_image(32,0, TILESIZE,TILESIZE)]
+        self.idle_frames = [self.weapon_image.get_image(0, 0, TILESIZE, TILESIZE), self.weapon_image.get_image(32, 0, TILESIZE,TILESIZE)]
 
         self.weapon_face = ""
 
-        for el in self.idle_frames:
+        for el in self.idle_frames: #makes all animation frames have transparent backgrounds
             el.set_colorkey(BLACK)
 
     def animate(self):
@@ -705,7 +689,7 @@ class Weapon(Sprite):
             self.rect.left = left
 
     def update(self):
-        if self.player.last_face == "right":
+        if self.player.last_face == "right": #changes sword position based on player face
             self.rect.x = self.player.rect.x + 24
             self.rect.y = self.player.rect.y
         elif self.player.last_face == "up":
@@ -721,9 +705,10 @@ class Weapon(Sprite):
     def slash(self):
         self.animate()
         now = pg.time.get_ticks()
-        if not (self.player.attacking) and now - self.player.last_attack >= 350:
+        if not (self.player.attacking) and now - self.player.last_attack >= 350: #cooldown on slashing
             self.player.attacking = True
             self.player.last_attack = now
+            self.game.sword_attack_sound.play()
 
 
 class Shop(Sprite):
@@ -750,18 +735,14 @@ class Shop(Sprite):
         self.rect.x = self.x
         self.rect.y = self.y
 
-        self.upgrades = {
-            "More Health": 3,
-            "More Speed": 3,
-            "Beat the game": 2147483647
-        }
+        self.upgrades = self.game.upgrades
 
         self.options = []
         self.option_images = []
         self.curr_selected = 1
 
         for i in range(3): #draw 3 upgrade boxes
-            option_x = 28 * (i + 1) + i * 180
+            option_x = 28 * (i + 1) + i * 180 #padding
             option_y = 70
             option_image = pg.Surface((150, 220))
             option_image.fill(WHITE)
@@ -771,37 +752,31 @@ class Shop(Sprite):
             option_rect.x = option_x
             option_rect.y = option_y
 
-            #self.game.draw_text(f"{i}. {list(self.upgrades.keys())[i]}: {self.upgrades[list(self.upgrades.keys())[i]]} coins", 16, BLACK, 75, 10, option_image)
-            font = pg.font.Font(None, 20)
-            text = font.render("TEST", True, BLACK)
-            option_image.blit(text, (10, 10))
-
             self.image.blit(option_image, option_rect) #draw onto rect
             self.options.append(option_rect) #appending to list so we can edit boxes later
             self.option_images.append(option_image)
 
-    def apply_upgrade(self):
+    def apply_upgrade(self): #increases chosen upgrade level by one, removes coin cost from player coins
         upgrade = list(self.upgrades.keys())[self.curr_selected]
         cost = self.upgrades[upgrade]
-        print(self.game.score, cost)
-        if self.game.player.coins < cost:
+        print(self.game.coins, cost)
+        if self.game.coins < cost:
             pass
         else:
-            self.game.player.upgrades[upgrade] += 1
-            print(self.game.player.upgrades)
-            self.game.player.coins -= cost
-        
+            self.game.player_upgrades[upgrade] += 1
+            print(self.game.player_upgrades)
+            self.game.coins -= cost
 
     def update(self):
-        if self.game.shop_open:
-            for i in range(3):
+        if self.game.shop_open: #don't redraw unless the shop is open so fps doesn't tank
+            for i in range(3): #redraw all three boxes
                 option_rect = self.options[i]
                 option_image = self.option_images[i]
                 option_x, option_y = option_rect.x, option_rect.y
 
                 option_image.fill(WHITE)
 
-                if i == self.curr_selected:
+                if i == self.curr_selected: #draws a border around the ith box
                     pg.draw.rect(option_image, GOLD, option_image.get_rect(), 2)
 
                 self.game.draw_text(f"{i + 1}. {list(self.upgrades.keys())[i]}", 16, BLACK, 75, 10, option_image)
@@ -810,14 +785,15 @@ class Shop(Sprite):
                 self.image.blit(option_image, option_rect)
 
             keys = pg.key.get_pressed()
-            if keys[pg.K_RETURN]: 
+            if keys[pg.K_RETURN]: #enter key btw
                 self.apply_upgrade()
-                self.game.shop_open = False
+                self.game.shop_open = False #close shop ui
 
         if self.game.shop_open:
             self.image.set_alpha(210)
         else:
             self.image.set_alpha(0)
+
 
 class DamageOverlay(Sprite):
     def __init__(self, game):
@@ -826,7 +802,7 @@ class DamageOverlay(Sprite):
 
         self.image = pg.Surface((1024, 768))
         self.image.fill(RED)
-        self.image.set_alpha(0)
+        self.image.set_alpha(0) #set transparent
 
         self.rect = self.image.get_rect()
 
@@ -840,29 +816,31 @@ class DamageOverlay(Sprite):
 
     def update(self):
         if self.player_damaged:
-            self.image.set_alpha(120)
+            self.image.set_alpha(120) #show when player is damaged
         else:
             self.image.set_alpha(0)
 
-class StartScreen(Sprite):
-    def __init__(self, game):
-        self.groups = game.all_sprites
+
+class PlayerHeart(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_hearts
+
         Sprite.__init__(self, self.groups)
 
-        self.image = pg.Surface((1024, 768))
-        self.image.fill(RED)
-        self.image.set_alpha(0)
+        self.game = game
+
+        self.heart_image = SpriteSheet(path.join(self.game.image_dir, "heart_icon1.png")) 
+        self.image = self.heart_image.get_image(0, 0, TILESIZE, TILESIZE)
+        self.image.set_colorkey(BLACK)
 
         self.rect = self.image.get_rect()
 
-        self.x = 0
-        self.y = 0
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
 
         self.rect.x = self.x
         self.rect.y = self.y
 
-        self.player_damaged = False
+        self.variant = ""
 
-    def update(self):
-        if self.started:
-            self.image.set_alpha
+        print("heart instance created")
