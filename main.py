@@ -93,8 +93,6 @@ class Game:
         self.all_weapons = pg.sprite.Group()
         self.all_hearts = pg.sprite.Group()
 
-        self.playing = True
-
         #draws the screen based on .txt file
 
         #pg.mixer.music.load(path.join(self.sound_dir, "background_music.wav"))
@@ -256,7 +254,7 @@ class Game:
         self.draw_text(f"FPS: {str(floor(1/self.dt))}", 24, WHITE, WIDTH / 2, HEIGHT / 2)
         self.draw_text(f"Coins: {self.coins}", 24, WHITE, WIDTH / 2, HEIGHT / 9)
         self.draw_text(f"High Score: {self.highscore}", 24, WHITE, WIDTH / 2, HEIGHT / 12)
-        self.draw_text(f"{self.curr_room}, {str(list(ROOM_PROGRESSION.keys()).index(self.curr_room) + 1)}/10", 24, WHITE, WIDTH - 100, HEIGHT / 12)
+        self.draw_text(f"{self.curr_room}, {str(list(ROOM_PROGRESSION.keys()).index(self.curr_room) + 1)}/16", 24, WHITE, WIDTH - 100, HEIGHT / 12)
         pg.display.flip()
 
     #taken from mr cozort's repo
@@ -329,15 +327,13 @@ class Game:
         self.load_room(self.curr_room)
 
     def load_room(self, room): #takes room template and map generation info from dict and generates the room
-        if not self.all_mobs:
-            self.new(ROOM_PROGRESSION[room][0])
-            gen_settings = ROOM_PROGRESSION[room][1]
-            if not gen_settings: #if blank tuple (used for save/shop rooms)
-                self.generate_map(0, 0, 0, 0) 
-            else:
-                self.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
-            self.curr_room = room
-
+        self.new(ROOM_PROGRESSION[room][0])
+        gen_settings = ROOM_PROGRESSION[room][1]
+        if not gen_settings: #if blank tuple (used for save/shop rooms)
+            self.generate_map(0, 0, 0, 0) 
+        else:
+            self.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
+        self.curr_room = room
 
     def next_room(self): #moves the curr_room forward one in dictionary
         curr_room = self.curr_room
@@ -354,8 +350,6 @@ class Game:
                             "More Damage": 0}
 
     def quit(self):
-        self.running = False
-        self.playing = False
         pg.quit()
 
 

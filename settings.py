@@ -58,7 +58,7 @@ ROOM_PROGRESSION = {"room1": ["room_template1.txt", (2, 4, 5, 1)],
                     "3_room2": ["room_template3.txt", (7, 9, 7, 3)],
                     "3_room3": ["room_template3.txt", (8, 10, 7, 3)],
                     "3_room4": ["room_template3.txt", (10, 11, 8, 3)],
-                    "save_room2": ["shop_room1.txt", ()],
+                    "save_room3": ["shop_room1.txt", ()],
                     "boss_room": ["boss_room.txt", ()]
 
                     }
