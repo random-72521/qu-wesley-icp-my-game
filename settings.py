@@ -40,6 +40,7 @@ TILE_COSTS = {".": 1,
               "C": 1,
               "G": 1,
               "S": 1,
+              "B": 1,
               "m": 5,
               }
 
@@ -53,6 +54,12 @@ ROOM_PROGRESSION = {"room1": ["room_template1.txt", (2, 4, 5, 1)],
                     "2_room3": ["room_template2.txt", (6, 6, 7, 2)],
                     "2_room4": ["room_template2.txt", (6, 7, 7, 3)],
                     "save_room2": ["shop_room1.txt", ()],
+                    "3_room1": ["room_template3.txt", (6, 8, 7, 3)],
+                    "3_room2": ["room_template3.txt", (7, 9, 7, 3)],
+                    "3_room3": ["room_template3.txt", (8, 10, 7, 3)],
+                    "3_room4": ["room_template3.txt", (10, 11, 8, 3)],
+                    "save_room2": ["shop_room1.txt", ()],
+                    "boss_room": ["boss_room.txt", ()]
 
                     }
 

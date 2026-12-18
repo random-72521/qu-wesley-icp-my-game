@@ -452,6 +452,21 @@ class Mob(Sprite): #class for enemy mobs
                 self.attacking = False
 
         self.animate()
+        print(self.hp)
+
+class Boss(Mob):
+    def __init__(self, game, x, y):
+        super().__init__(game, x, y)
+
+        self.hp = 1500
+    def load_images(self):
+        self.spritesheet = SpriteSheet(
+            path.join(self.game.image_dir, "boss_sprite1.jpg")
+        )
+
+        self.idle_frames = [
+            self.spritesheet.get_image(0, 0, TILESIZE, TILESIZE)
+        ]
 
 
 class Wall(Sprite): 
@@ -568,7 +583,7 @@ class FloorTile(Sprite):
 
 class Gate(Sprite): 
     def __init__(self, game, x, y):
-        self.groups = game.all_sprites
+        self.groups = game.all_sprites, game.all_walls
 
         Sprite.__init__(self, self.groups)
 
@@ -584,6 +599,10 @@ class Gate(Sprite):
 
         self.rect.x = self.x
         self.rect.y = self.y
+
+    def update(self):
+        if not self.game.all_mobs:
+            self.game.all_walls.remove(self)
 
 class Shopkeeper(Sprite):
     def __init__(self, game, x, y):
@@ -760,7 +779,7 @@ class Shop(Sprite):
         upgrade = list(self.upgrades.keys())[self.curr_selected]
         cost = self.upgrades[upgrade]
         print(self.game.coins, cost)
-        if self.game.coins < cost:
+        if self.game.coins < cost or self.game.player_upgrades[upgrade] >= 5:
             pass
         else:
             self.game.player_upgrades[upgrade] += 1

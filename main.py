@@ -46,9 +46,9 @@ class Game:
                                 "More Hearts": 0,
                                 "More Damage": 0}
         
-        self.upgrades = {"More Speed": 4,
-                        "More Hearts": 7,
-                        "More Damage": 10}
+        self.upgrades = {"More Speed": 3,
+                        "More Hearts": 8,
+                        "More Damage": 17}
         self.last_player_hearts = 5
         self.curr_room = "room1"
 
@@ -91,6 +91,8 @@ class Game:
         self.all_projectiles = pg.sprite.Group()
         self.all_weapons = pg.sprite.Group()
         self.all_hearts = pg.sprite.Group()
+
+        self.playing = True
 
         #draws the screen based on .txt file
 
@@ -150,7 +152,8 @@ class Game:
                 curr_big_rocks += 1
 
         #draws the screen based on the tilemap
-        player_coords = (),
+        boss_coords = None
+        mob_coords = []
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
                 if tile == "1": 
@@ -158,7 +161,7 @@ class Game:
                 elif tile == "P":
                     player_coords = (col, row)
                 elif tile == "M":
-                    self.mob = Mob(self, col, row)
+                    mob_coords.append((col, row))
                 elif tile == "C":
                     self.coin = Coin(self, col, row)
                 elif tile == "I":
@@ -171,6 +174,14 @@ class Game:
                     self.gate = Gate(self, col, row)
                 elif tile == "S":
                     self.shopkeeper = Shopkeeper(self, col, row)
+                elif tile == "B":
+                    boss_coords = (col, row)
+
+        for el in mob_coords:
+            self.mob = Mob(self, el[0], el[1])
+
+        if boss_coords is not None:
+            self.boss = Boss(self, boss_coords[0], boss_coords[1])
 
         self.player = Player(self, player_coords[0], player_coords[1])
         self.shop = Shop(self, 7, 5)
@@ -180,7 +191,7 @@ class Game:
                 
 
     def run(self): #game loop
-        while self.running:
+        while self.running and self.playing:
             self.dt = self.clock.tick(FPS) / 1000 
             self.events() #gets player input
             self.update() #updates the game
@@ -253,7 +264,8 @@ class Game:
         self.draw_text("WASD to move", 48, WHITE, WIDTH/2, HEIGHT/7)
         self.draw_text("J to attack", 48, WHITE, WIDTH/2, HEIGHT/5)
         self.draw_text("LSHIFT to dash", 48, WHITE, WIDTH/2, HEIGHT/4)
-        self.draw_text("E on yellow tiles to close/open shop", 48, WHITE, WIDTH/2, HEIGHT/3)
+        self.draw_text("E on yellow tiles to close/open shop", 48, WHITE, WIDTH/2, HEIGHT/3.5)
+        self.draw_text("Arrow keys to navigate shop UI", 48, WHITE, WIDTH/2, HEIGHT/3)
 
         pg.display.flip()
         self.wait_for_key()
@@ -268,6 +280,20 @@ class Game:
         self.wait_for_key()
 
         self.restart_at_save()
+
+    def show_win_screen(self):
+        self.screen.fill(BLACK)
+
+        self.draw_text("YOU WON", 100, GOLD, WIDTH / 2, HEIGHT / 2)
+        self.draw_text("Press any key to restart the game", 75, WHITE, WIDTH / 2, HEIGHT * 3 / 4)
+        self.curr_room = "room1"
+
+        pg.display.flip()
+        self.wait_for_key()
+
+        self.load_room("room1")
+        self.player.hearts = 5
+        
 
     def wait_for_key(self):
         pg.event.wait()
@@ -284,42 +310,51 @@ class Game:
                     waiting = False
 
     def restart_at_save(self): #move back until find a save room
-        room_list = list(ROOM_PROGRESSION.keys())
-        print(room_list)
-        i = room_list.index(self.curr_room)
-        while True:
-            print(i)
-            if room_list[i][0] == "s":
-                self.curr_room = room_list[i - 1] #next_room loads the room 
-                self.next_room()
-                break
-            elif i == 0:
-                self.curr_room = "room1"
-                self.load_room("room1")
-                print("i hate niiii")
-                break
+        room_names = list(ROOM_PROGRESSION.keys())
+        i = room_names.index(self.curr_room)
+
+        while i >= 0:
+            room = room_names[i]
+
+            if room.startswith("s"):
+                self.curr_room = room
+                self.load_room(self.curr_room)
+                return
+
             i -= 1
 
-        self.next_room()
+        self.curr_room = "room1"    
+
+        self.load_room(self.curr_room)
 
     def load_room(self, room):
-        self.new(ROOM_PROGRESSION[room][0])
-        gen_settings = ROOM_PROGRESSION[room][1]
-        if not gen_settings:
-            self.generate_map(0, 0, 0, 0)
-        else:
-            self.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
-        self.curr_room = room
+        if not self.all_mobs:
+            self.new(ROOM_PROGRESSION[room][0])
+            gen_settings = ROOM_PROGRESSION[room][1]
+            if not gen_settings:
+                self.generate_map(0, 0, 0, 0)
+            else:
+                self.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
+            self.curr_room = room
 
 
     def next_room(self):
         curr_room = self.curr_room
-        curr_index = list(ROOM_PROGRESSION.keys()).index(curr_room)
-        next_room = list(ROOM_PROGRESSION.keys())[curr_index + 1]
+        if curr_room != "boss_room":
+            curr_index = list(ROOM_PROGRESSION.keys()).index(curr_room)
+            next_room = list(ROOM_PROGRESSION.keys())[curr_index + 1]
 
-        self.load_room(next_room)
+            self.load_room(next_room)
+
+        else:
+            self.show_win_screen()
+            self.player_upgrades = {"More Speed": 0,
+                            "More Hearts": 0,
+                            "More Damage": 0}
 
     def quit(self):
+        self.running = False
+        self.playing = False
         pg.quit()
 
 
