@@ -96,7 +96,7 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
 
         self.last_face = "left"
 
-        self.hearts = 5 + self.game.player_upgrades["More Hearts"] * 2
+        self.hearts = 5 + self.game.player_upgrades["More Hearts"] * 2 #+2 hearts for every "More Hearts" upgrade
 
         self.weapon = Weapon(self.game, self, "starter_sword", weapons["starter_sword"])
 
@@ -106,7 +106,7 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         keys = pg.key.get_pressed()
         #keybinds, wasd
         if keys[pg.K_w]: 
-            self.acc.y = -(PLAYER_ACC + 0.03 * self.game.player_upgrades["More Speed"])
+            self.acc.y = -(PLAYER_ACC + 0.03 * self.game.player_upgrades["More Speed"]) #higher acceleration for "More Speed" upgrades
             self.last_face = "up"
         if keys[pg.K_a]:
             self.acc.x = -(PLAYER_ACC + 0.03 * self.game.player_upgrades["More Speed"])
@@ -218,10 +218,10 @@ class Player(Sprite): #create player class inheriting Sprite with basic attribut
         else:
             self.cofric = -0.1
 
-        mob_hits = pg.sprite.spritecollide(self, self.game.all_mobs, False)
+        mob_hits = pg.sprite.spritecollide(self, self.game.all_mobs, False) #detecting when hit by mobs
         now = pg.time.get_ticks()
-        if mob_hits and now - self.last_hit >= 500:
-            self.game.damage_overlay.player_damaged = True
+        if mob_hits and now - self.last_hit >= 500: #500ms i-frame
+            self.game.damage_overlay.player_damaged = True #turn on damage overlay flag
             self.hearts -= 1
             if self.hearts <= 0:
                 self.game.show_death_screen()
@@ -434,7 +434,7 @@ class Mob(Sprite): #class for enemy mobs
         if weapon_hits:
             for weapon in weapon_hits:
                 if weapon.player.attacking:
-                    self.hp -= self.game.player.weapon.damage + 10 * self.game.player_upgrades["More Damage"]
+                    self.hp -= self.game.player.weapon.damage + 10 * self.game.player_upgrades["More Damage"] #adding +10 damage for each "More Damage" upgrade
         if self.hp <= 0:
             self.kill()
 
@@ -454,19 +454,16 @@ class Mob(Sprite): #class for enemy mobs
         self.animate()
         print(self.hp)
 
-class Boss(Mob):
+class Boss(Mob): #subclassing mob class
     def __init__(self, game, x, y):
         super().__init__(game, x, y)
 
-        self.hp = 1500
-    def load_images(self):
-        self.spritesheet = SpriteSheet(
-            path.join(self.game.image_dir, "boss_sprite1.jpg")
-        )
+        self.hp = 1500 
 
-        self.idle_frames = [
-            self.spritesheet.get_image(0, 0, TILESIZE, TILESIZE)
-        ]
+    def load_images(self): #override default load_images function from utils to make new spritesheet
+        self.spritesheet = SpriteSheet(path.join(self.game.image_dir, "boss_sprite1.jpg"))
+
+        self.idle_frames = [self.spritesheet.get_image(0, 0, TILESIZE, TILESIZE)]
 
 
 class Wall(Sprite): 
@@ -583,7 +580,7 @@ class FloorTile(Sprite):
 
 class Gate(Sprite): 
     def __init__(self, game, x, y):
-        self.groups = game.all_sprites, game.all_walls
+        self.groups = game.all_sprites, game.all_walls #added to all walls for collision
 
         Sprite.__init__(self, self.groups)
 
@@ -601,7 +598,7 @@ class Gate(Sprite):
         self.rect.y = self.y
 
     def update(self):
-        if not self.game.all_mobs:
+        if not self.game.all_mobs: #once all mobs are .kill()'d, remove from all walls for no more collision
             self.game.all_walls.remove(self)
 
 class Shopkeeper(Sprite):

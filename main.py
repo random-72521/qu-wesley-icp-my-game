@@ -42,15 +42,16 @@ class Game:
         self.coins = 0 #current score on this run
         self.highscore = 0 #all time high score
 
-        self.player_upgrades = {"More Speed": 0,
+        self.player_upgrades = {"More Speed": 0, #upgrades that player has
                                 "More Hearts": 0,
                                 "More Damage": 0}
         
-        self.upgrades = {"More Speed": 3,
+        self.upgrades = {"More Speed": 3, #upgrade prices
                         "More Hearts": 8,
                         "More Damage": 17}
+        
         self.last_player_hearts = 5
-        self.curr_room = "room1"
+        self.curr_room = "room1" #current room in dict
 
         self.shop_open = False
         print("game instance created")
@@ -316,7 +317,7 @@ class Game:
         while i >= 0:
             room = room_names[i]
 
-            if room.startswith("s"):
+            if room.startswith("s"): #save_rooms are the only ones that start with s
                 self.curr_room = room
                 self.load_room(self.curr_room)
                 return
@@ -327,18 +328,18 @@ class Game:
 
         self.load_room(self.curr_room)
 
-    def load_room(self, room):
+    def load_room(self, room): #takes room template and map generation info from dict and generates the room
         if not self.all_mobs:
             self.new(ROOM_PROGRESSION[room][0])
             gen_settings = ROOM_PROGRESSION[room][1]
-            if not gen_settings:
-                self.generate_map(0, 0, 0, 0)
+            if not gen_settings: #if blank tuple (used for save/shop rooms)
+                self.generate_map(0, 0, 0, 0) 
             else:
                 self.generate_map(gen_settings[0], gen_settings[1], gen_settings[2], gen_settings[3])
             self.curr_room = room
 
 
-    def next_room(self):
+    def next_room(self): #moves the curr_room forward one in dictionary
         curr_room = self.curr_room
         if curr_room != "boss_room":
             curr_index = list(ROOM_PROGRESSION.keys()).index(curr_room)
