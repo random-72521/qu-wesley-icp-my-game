@@ -2,6 +2,13 @@
 
 #I solemnly swear to create concise and informative comments
 
+"""
+Sources Used
+
+Mr. Cozort's Github Repo: https://github.com/ccozort/cozort_chris_ICP_dragondrop/blob/main/main.py
+AI: https://cs50.ai
+"""
+
 """ Input
     Process
     Output
@@ -22,7 +29,6 @@ from sprites import *
 from utils import *
 
 from os import path
-import json
 
 from random import randint
 
